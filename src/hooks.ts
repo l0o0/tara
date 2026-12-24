@@ -4,6 +4,7 @@ import { config } from "../package.json";
 import { initLocale } from "./utils/locale";
 import { registerPrefsScripts, initPrefs } from "./modules/preferenceScript";
 import { createZToolkit } from "./utils/ztoolkit";
+import { delay } from "./utils/wait";
 
 async function onStartup() {
   await Promise.all([
@@ -23,12 +24,12 @@ async function onMainWindowLoad(win: Window): Promise<void> {
   // Create ztoolkit for every window
   addon.data.ztoolkit = createZToolkit();
 
-  await Zotero.Promise.delay(1000);
+  await delay(1000);
 
   //UI.registerToolbarMenu();
   UI.registerToolsMenu();
 
-  await Zotero.Promise.delay(1000);
+  await delay(1000);
 }
 
 async function onMainWindowUnload(win: Window): Promise<void> {
@@ -39,7 +40,9 @@ function onShutdown(): void {
   ztoolkit.unregisterAll();
   // Remove addon object
   addon.data.alive = false;
-  delete Zotero[config.addonInstance];
+  delete (Zotero as typeof Zotero & Record<string, unknown>)[
+    config.addonInstance
+  ];
 }
 
 /**
