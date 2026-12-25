@@ -9,18 +9,25 @@ import {
   unzipToTemporaryDir,
   zipDirectory,
 } from "../utils/tools";
+import { getAddonManager } from "../utils/addonManager";
 
 import { version } from "../../package.json";
-
-// @ts-ignore
-const { AddonManager } = ChromeUtils.import(
-  "resource://gre/modules/AddonManager.jsm",
-);
 
 interface AddonInfo {
   id: string;
   userDisabled: boolean;
   version: string;
+}
+
+interface ZoteroProfileAPI {
+  dir: string;
+  readPrefsFromFile?: (prefsFile: string) => Promise<Record<string, unknown>>;
+}
+
+const addonManager = getAddonManager();
+
+function getProfile(): ZoteroProfileAPI {
+  return (Zotero as typeof Zotero & { Profile: ZoteroProfileAPI }).Profile;
 }
 
 // TODO: Add user customed preferences
@@ -80,13 +87,34 @@ export async function createBackupItem() {
 }
 
 export function getPrefsPath(): string {
-  const profileDir = Zotero.Profile.dir;
+  const profileDir = getProfile().dir;
   return PathUtils.join(profileDir, "prefs.js");
 }
 
 export async function readPrefsFromFile() {
   const prefsFile: string = getPrefsPath();
-  return await Zotero.Profile.readPrefsFromFile(prefsFile);
+  const profile = getProfile();
+  if (profile.readPrefsFromFile) {
+    return await profile.readPrefsFromFile(prefsFile);
+  }
+
+  const prefs: Record<string, unknown> = {};
+  const contents = (await Zotero.File.getContentsAsync(prefsFile)) as string;
+  for (const line of contents.split(/\r?\n/)) {
+    const match = line.match(
+      /^\s*user_pref\(\s*("(?:\\.|[^"\\])*")\s*,\s*(.*?)\s*\);\s*$/,
+    );
+    if (!match) continue;
+
+    try {
+      const key = JSON.parse(match[1]) as string;
+      if (!key.startsWith("extensions.")) continue;
+      prefs[key] = JSON.parse(match[2]);
+    } catch (_error) {
+      // Ignore non-JSON preference values, matching Zotero's old helper.
+    }
+  }
+  return prefs;
 }
 
 // Only user modified prefs will be kept
@@ -112,7 +140,7 @@ export async function getAddonInfos() {
     "tara@linxzh.com",
   ];
   const addoninfos: Array<AddonInfo> = [];
-  for (const addon of await AddonManager.getAllAddons()) {
+  for (const addon of await addonManager.getAllAddons()) {
     // Weird plugin has undefined addon id
     if (wordPluginIDs.includes(addon.id) && !addon.id) continue;
     addoninfos.push({
@@ -192,7 +220,7 @@ export async function createBackupFile(isExport = false) {
   await createBackupItem();
   const outDir = PathUtils.join(tmpDir, "Backup");
   await IOUtils.makeDirectory(outDir);
-  const profileDir: string = Zotero.Profile.dir;
+  const profileDir: string = getProfile().dir;
   const dataDir: string = Zotero.Prefs.get("dataDir") as string;
   let backupInfos;
   let s: string, t: string;
@@ -413,7 +441,7 @@ export async function restoreFromFile(filename: string) {
             if (isExist) {
               const xpiFile = Zotero.File.pathToFile(addonFile);
               const installedResult =
-                await AddonManager.getInstallForFile(xpiFile);
+                await addonManager.getInstallForFile(xpiFile);
               if (
                 !installedResult.addon ||
                 installedResult.isCompatible ||
@@ -422,7 +450,7 @@ export async function restoreFromFile(filename: string) {
                 ztoolkit.log("plugin install failed or incompatible");
               } else {
                 await installedResult.install();
-                const installedAddon = await AddonManager.getAddonByID(
+                const installedAddon = await addonManager.getAddonByID(
                   addon.id,
                 );
                 if (addon.userDisabled) {

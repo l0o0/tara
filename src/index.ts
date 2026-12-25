@@ -3,8 +3,10 @@ import Addon from "./addon";
 import { config } from "../package.json";
 
 const basicTool = new BasicTool();
+const zotero = basicTool.getGlobal("Zotero") as typeof Zotero &
+  Record<string, unknown>;
 
-if (!basicTool.getGlobal("Zotero")[config.addonInstance]) {
+if (!zotero[config.addonInstance]) {
   // Set global variables
   _globalThis.Zotero = basicTool.getGlobal("Zotero");
   defineGlobal("window");
@@ -15,7 +17,7 @@ if (!basicTool.getGlobal("Zotero")[config.addonInstance]) {
   defineGlobal("ztoolkit", () => {
     return _globalThis.addon.data.ztoolkit;
   });
-  Zotero[config.addonInstance] = addon;
+  zotero[config.addonInstance] = addon;
   // Trigger addon hook for initialization
   addon.hooks.onStartup();
 }

@@ -24,6 +24,17 @@ export function waitUntil(
 }
 
 /**
+ * Resolve after the requested number of milliseconds.
+ *
+ * This uses the standard timer available in the bootstrap sandbox instead of
+ * Zotero.Promise.delay, whose declaration and availability differ between
+ * Zotero releases.
+ */
+export function delay(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+/**
  * Wait async until the condition is `true` or timeout.
  * @param condition
  * @param interval

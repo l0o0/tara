@@ -6,6 +6,7 @@ import {
   importFromBackup,
   restoreFromBackup,
 } from "./backup";
+import { delay } from "../utils/wait";
 
 export class UI {
   static registerToolsMenu() {
@@ -134,14 +135,25 @@ export default class Progress {
     return ((1 - progress / total) * 100).toString();
   }
 
-  async openWindow(html: string, chromeargs: string, io: any) {
+  async openWindow(html: string, chromeargs: string, io: any): Promise<Window> {
     ztoolkit.log(`open window ${io.header || "默认"}`);
     const win = Services.wm.getMostRecentWindow("navigator:browser");
 
     if (win) {
-      return win.openDialog(html, "", chromeargs, io);
+      return (win as unknown as Window).openDialog(
+        html,
+        "",
+        chromeargs,
+        io,
+      ) as Window;
     } else {
-      return Services.ww.openWindow(html, "", chromeargs, io);
+      return Services.ww.openWindow(
+        null as unknown as mozIDOMWindowProxy,
+        html,
+        "",
+        chromeargs,
+        io,
+      ) as unknown as Window;
     }
   }
 
@@ -165,7 +177,7 @@ export default class Progress {
     let t = 0;
     // Wait for window
     while (t < 500 && this.progressWindow!.document.readyState !== "complete") {
-      await ztoolkit.getGlobal("Zotero").Promise.delay(10);
+      await delay(10);
       t += 1;
       ztoolkit.log("** Tara wait ");
     }
