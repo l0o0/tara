@@ -9,9 +9,20 @@ keepTranslators-label =
   .label = 备份转换器
 keepStyles-label = 
   .label = 备份CSL文件
-choose = 选择目录
+choose =
+  .label = 选择目录
 choose-exportDir = 备份目录
 
 version-label = 版本 __buildVersion__
 releasetime-label = Build __buildTime__
 pref-help = { $name } Build { $version } { $time }
+
+backup-actions = 备份与恢复
+action-create =
+  .label = 创建备份
+action-export =
+  .label = 导出备份
+action-import =
+  .label = 导入备份
+action-restore =
+  .label = 恢复备份

@@ -38,3 +38,14 @@ version-update-msg = You backup is in Zotero 6, while current Zotero is 7, addon
 select-title = Choose a export folder
 choose-exportDir = Choose a export folder
 menuitem = Tara
+
+tools-menu-label =
+  .label = Tara
+tools-menu-create =
+  .label = Create
+tools-menu-export =
+  .label = Export
+tools-menu-import =
+  .label = Import
+tools-menu-restore =
+  .label = Restore

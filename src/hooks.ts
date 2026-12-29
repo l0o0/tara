@@ -3,8 +3,6 @@ import { UI } from "./modules/ui";
 import { config } from "../package.json";
 import { initLocale } from "./utils/locale";
 import { registerPrefsScripts, initPrefs } from "./modules/preferenceScript";
-import { createZToolkit } from "./utils/ztoolkit";
-import { delay } from "./utils/wait";
 
 async function onStartup() {
   await Promise.all([
@@ -17,27 +15,21 @@ async function onStartup() {
 
   BasicExampleFactory.registerPrefs();
 
-  await onMainWindowLoad(window);
+  for (const win of Zotero.getMainWindows()) await onMainWindowLoad(win);
 }
 
 async function onMainWindowLoad(win: Window): Promise<void> {
-  // Create ztoolkit for every window
-  addon.data.ztoolkit = createZToolkit();
-
-  await delay(1000);
-
-  //UI.registerToolbarMenu();
-  UI.registerToolsMenu();
-
-  await delay(1000);
+  // The initial window may arrive before startup has initialized localization.
+  // onStartup registers all existing windows after Zotero is ready.
+  if (addon.data.locale) UI.registerToolsMenu(win);
 }
 
 async function onMainWindowUnload(win: Window): Promise<void> {
-  ztoolkit.unregisterAll();
+  UI.unregisterToolsMenu(win);
 }
 
 function onShutdown(): void {
-  ztoolkit.unregisterAll();
+  UI.shutdown();
   // Remove addon object
   addon.data.alive = false;
   delete (Zotero as typeof Zotero & Record<string, unknown>)[

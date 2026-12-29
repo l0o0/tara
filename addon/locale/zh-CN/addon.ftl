@@ -38,3 +38,14 @@ version-update-msg = 从版本6升级到版本7，只恢复了插件的设置，
 select-title = 选择一个备份文件
 choose-exportDir = 选择备份目录
 menuitem = 蒲公英
+
+tools-menu-label =
+  .label = 蒲公英
+tools-menu-create =
+  .label = 创建
+tools-menu-export =
+  .label = 导出
+tools-menu-import =
+  .label = 导入
+tools-menu-restore =
+  .label = 恢复

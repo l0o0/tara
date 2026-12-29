@@ -216,6 +216,8 @@ export async function createBackupFile(isExport = false) {
   if (cacheTmp.exists()) {
     cacheTmp.remove(false);
   }
+  // The default export folder may not exist on a fresh installation.
+  if (isExport) await IOUtils.makeDirectory(saveDir, { ignoreExisting: true });
   // Create backup item
   await createBackupItem();
   const outDir = PathUtils.join(tmpDir, "Backup");
@@ -263,6 +265,7 @@ export async function createBackupFile(isExport = false) {
         case "importAttachment": {
           const zipfile = PathUtils.join(saveDir, zipFilename);
           const item = Zotero.Items.get(getPref("itemID") as number);
+          if (!item) throw new Error("Tara backup item not found");
           const timeString = new Date().toLocaleString();
           const importOptions = {
             file: zipfile,
@@ -275,6 +278,7 @@ export async function createBackupFile(isExport = false) {
         case "keepTaraXPI":
           await IOUtils.remove(
             PathUtils.join(getPref("exportDir") as string, "tara.xpi"),
+            { ignoreAbsent: true },
           );
           if (
             await IOUtils.exists(
@@ -360,19 +364,13 @@ export async function restoreFromBackup() {
     title: getString("select-title"),
     deferred: Zotero.Promise.defer(),
   };
-  let attachment: any;
-  if (
-    backupItemID &&
-    Zotero.Items.get(backupItemID) &&
-    Zotero.Items.get(backupItemID).getAttachments()
-  ) {
-    const backupItem = Zotero.Items.get(backupItemID);
-    const attachmentIDs = backupItem.getAttachments();
-    const files: any = {};
-    attachmentIDs.reduce((p: any, r) => {
-      p[Zotero.Items.get(r).getField("title") as string] = r;
-      return p;
-    }, files);
+  const backupItem = backupItemID && Zotero.Items.get(backupItemID);
+  if (backupItem && backupItem.getAttachments().length) {
+    const files: Record<string, number> = {};
+    for (const id of backupItem.getAttachments()) {
+      const attachment = Zotero.Items.get(id);
+      if (attachment) files[attachment.getField("title") as string] = id;
+    }
     io["items"] = Object.keys(files);
     io["items"].sort().reverse();
     ztoolkit.log(io["items"]);
@@ -382,8 +380,10 @@ export async function restoreFromBackup() {
     ztoolkit.log(io["attachment"]);
     // No item selected in selection window
     if (!io["attachment"]) return;
-    attachment = Zotero.Items.get(files[io["attachment"]] as number);
-    await restoreFromFile(attachment!.getFilePath() as string);
+    const attachment = Zotero.Items.get(files[io["attachment"]]);
+    if (!attachment) return;
+    const path = attachment.getFilePath();
+    if (path) await restoreFromFile(path);
   } else {
     await addon.data.progress.openProgressWindow({
       header: getString("restore-header"),

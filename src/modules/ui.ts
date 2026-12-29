@@ -8,109 +8,86 @@ import {
 } from "./backup";
 import { delay } from "../utils/wait";
 
-export class UI {
-  static registerToolsMenu() {
-    const iconbase: string = `chrome://${config.addonRef}/content/icons`;
-    ztoolkit.Menu.register("menuTools", {
-      tag: "menuseparator",
-    });
+const menuID = `${config.addonRef}-tools-menu`;
+const iconbase = `chrome://${config.addonRef}/content/icons`;
 
-    ztoolkit.Menu.register("menuTools", {
-      tag: "menu",
-      label: getString("menuitem"),
-      icon: iconbase + "/tara_icon.png",
-      children: [
-        {
-          tag: "menuitem",
-          label: getString("toolbar-create"),
-          icon: `${iconbase}/create_icon.png`,
-          commandListener: () => {
-            createBackupAsAttachment();
+const commands = [
+  { id: "create", action: createBackupAsAttachment },
+  { id: "export", action: exportBackup },
+  { id: "import", action: importFromBackup },
+  { id: "restore", action: restoreFromBackup },
+] as const;
+
+export class UI {
+  private static nativeMenuID: string | undefined;
+
+  static registerToolsMenu(win: Window) {
+    // Zotero 9+ manages menubar entries itself. Register once per plugin, not
+    // once per window, and let Zotero render them when the Tools menu opens.
+    win.MozXULElement.insertFTLIfNeeded(`${config.addonRef}-addon.ftl`);
+    if (typeof Zotero.MenuManager?.registerMenu === "function") {
+      if (this.nativeMenuID) return;
+      const registered = Zotero.MenuManager.registerMenu({
+        menuID,
+        pluginID: config.addonID,
+        target: "main/menubar/tools",
+        menus: [
+          {
+            menuType: "submenu",
+            l10nID: `${config.addonRef}-tools-menu-label`,
+            icon: `${iconbase}/tara_icon.png`,
+            menus: commands.map(({ id, action }) => ({
+              menuType: "menuitem",
+              l10nID: `${config.addonRef}-tools-menu-${id}`,
+              icon: `${iconbase}/${id}_icon.png`,
+              onCommand: () => {
+                void action().catch((error) => Zotero.logError(error));
+              },
+            })),
           },
-        },
-        {
-          tag: "menuitem",
-          label: getString("toolbar-export"),
-          icon: `${iconbase}/export_icon.png`,
-          commandListener: () => exportBackup(),
-        },
-        {
-          tag: "menuitem",
-          label: getString("toolbar-import"),
-          icon: `${iconbase}/import_icon.png`,
-          commandListener: () => importFromBackup(),
-        },
-        {
-          tag: "menuitem",
-          label: getString("toolbar-restore"),
-          icon: `${iconbase}/restore_icon.png`,
-          commandListener: () => restoreFromBackup(),
-        },
-      ],
-    });
+        ],
+      });
+      if (registered) {
+        this.nativeMenuID = registered;
+        return;
+      }
+    }
+
+    // Zotero 7/8 lack the native MenuManager. Keep the existing Tools menu
+    // behavior using per-window XUL entries, with stable IDs for cleanup.
+    const doc = win.document;
+    const popup = doc.getElementById("menu_ToolsPopup");
+    if (!popup || doc.getElementById(menuID)) return;
+    const separator = ztoolkit.createXULElement(doc, "menuseparator");
+    separator.id = `${menuID}-separator`;
+    const menu = ztoolkit.createXULElement(doc, "menu");
+    menu.id = menuID;
+    menu.setAttribute("label", getString("menuitem"));
+    const childPopup = ztoolkit.createXULElement(doc, "menupopup");
+    for (const { id, action } of commands) {
+      const item = ztoolkit.createXULElement(doc, "menuitem");
+      item.id = `${menuID}-${id}`;
+      item.setAttribute("label", getString(`toolbar-${id}`));
+      item.addEventListener("command", () => {
+        void action().catch((error) => Zotero.logError(error));
+      });
+      childPopup.appendChild(item);
+    }
+    menu.appendChild(childPopup);
+    popup.append(separator, menu);
   }
 
-  static registerToolbarMenu() {
-    const doc = ztoolkit.getGlobal("document");
-    const tool_button = ztoolkit.UI.createElement(doc, "toolbarbutton", {
-      id: "zotero-tb-tara",
-      classList: ["zotero-tb-button"],
-      attributes: {
-        type: "menu",
-        tooltiptext: "Tara",
-        style:
-          "list-style-image: url('chrome://tara/content/icons/tara_icon.png');",
-      },
-    });
+  static unregisterToolsMenu(win: Window) {
+    win.document.getElementById(menuID)?.remove();
+    win.document.getElementById(`${menuID}-separator`)?.remove();
+  }
 
-    const menupopup = ztoolkit.UI.createElement(doc, "menupopup", {
-      children: [
-        {
-          tag: "menuitem",
-          attributes: {
-            id: "zotero-tb-tara-create-backup",
-            label: getString("toolbar-create"),
-            class: "menuitem-iconic",
-            style:
-              "list-style-image: url('chrome://tara/content/icons/create_icon.png');",
-            oncommand: "alert('create');",
-          },
-        },
-        {
-          tag: "menuitem",
-          attributes: {
-            id: "zotero-tb-tara-export-backup",
-            label: getString("toolbar-export"),
-            class: "menuitem-iconic",
-            style:
-              "list-style-image: url('chrome://tara/content/icons/export_icon.png');",
-          },
-        },
-        {
-          tag: "menuitem",
-          attributes: {
-            id: "zotero-tb-tara-import-backup",
-            label: getString("toolbar-import"),
-            class: "menuitem-iconic",
-            style:
-              "list-style-image: url('chrome://tara/content/icons/import_icon.png');",
-          },
-        },
-        {
-          tag: "menuitem",
-          attributes: {
-            id: "zotero-tb-tara-restore-backup",
-            label: getString("toolbar-restore"),
-            class: "menuitem-iconic",
-            style:
-              "list-style-image: url('chrome://tara/content/icons/restore_icon.png');",
-          },
-        },
-      ],
-    });
-
-    tool_button.appendChild(menupopup);
-    doc.querySelector("#zotero-collections-toolbar")?.appendChild(tool_button);
+  static shutdown() {
+    if (this.nativeMenuID) {
+      Zotero.MenuManager.unregisterMenu(this.nativeMenuID);
+      this.nativeMenuID = undefined;
+    }
+    for (const win of Zotero.getMainWindows()) this.unregisterToolsMenu(win);
   }
 }
 
@@ -158,29 +135,37 @@ export default class Progress {
   }
 
   async openProgressWindow(io: any) {
-    this.progressWindow = await this.openWindow(
+    const win = await this.openWindow(
       "chrome://tara/content/progress.html",
       "chrome,close=yes,resizable=no,dependent,dialog,centerscreen,height=310,width=380",
       io,
     );
-    // Reset progressWindow when progres window is closed.
-    // For window click close in an element
-    this.progressWindow!.onbeforeunload = (e) => {
-      this.progressWindow = undefined;
-      this.queue = [];
-    };
-    // For close button in header bar
-    this.progressWindow!.onclose = (e) => {
-      this.progressWindow = undefined;
-      this.queue = [];
-    };
-    let t = 0;
-    // Wait for window
-    while (t < 500 && this.progressWindow!.document.readyState !== "complete") {
-      await delay(10);
-      t += 1;
-      ztoolkit.log("** Tara wait ");
+    this.progressWindow = win;
+    // A newly opened Zotero 11 window initially reports readyState=complete
+    // for about:blank. Wait for the actual progress document and its nodes.
+    const deadline = Date.now() + 10000;
+    while (!win.closed && Date.now() < deadline) {
+      const doc = win.document;
+      if (
+        doc.readyState === "complete" &&
+        doc.getElementById("listbox") &&
+        doc.getElementById("progress") &&
+        doc.getElementById("button1")
+      ) {
+        const clear = () => {
+          if (this.progressWindow === win) {
+            this.progressWindow = undefined;
+            this.queue = [];
+          }
+        };
+        win.addEventListener("unload", clear, { once: true });
+        return;
+      }
+      await delay(25);
     }
+    if (this.progressWindow === win) this.progressWindow = undefined;
+    if (!win.closed) win.close();
+    throw new Error("Tara progress window did not load");
   }
 
   updateProgressWindow(row: string, status: boolean): void {

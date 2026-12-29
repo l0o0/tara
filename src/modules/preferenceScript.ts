@@ -1,5 +1,11 @@
 import { FilePickerHelper } from "zotero-plugin-toolkit";
-import { config } from "../../package.json";
+import { getString } from "../utils/locale";
+import {
+  createBackupAsAttachment,
+  exportBackup,
+  importFromBackup,
+  restoreFromBackup,
+} from "./backup";
 import { setPref, getPref } from "../utils/prefs";
 
 // Init complex preference value
@@ -36,18 +42,30 @@ export async function registerPrefsScripts(_window: Window) {
 //   ztoolkit.log("Preference table rendered!");
 // }
 
+const boundButtons = new WeakSet<Element>();
+
 function bindPrefEvents() {
-  addon.data
-    .prefs!.window.document.querySelector("#tara-choose-folder-button")
-    ?.addEventListener("click", async (e) => {
-      const f = await new FilePickerHelper(
-        `${Zotero.getString("tara-choose-exportDir")}`,
-        "folder",
-      ).open();
-      ztoolkit.log(f);
-      ztoolkit.log(`${config.prefsPrefix}.exportDir`);
-      if (f) {
-        setPref("exportDir", f);
-      }
+  const win = addon.data.prefs!.window;
+  const bind = (id: string, action: () => Promise<void>) => {
+    const button = win.document.getElementById(id);
+    if (!button || boundButtons.has(button)) return;
+    boundButtons.add(button);
+    button.addEventListener("command", () => {
+      void action().catch((error) => Zotero.logError(error));
     });
+  };
+  bind("tara-create-button", createBackupAsAttachment);
+  bind("tara-export-button", exportBackup);
+  bind("tara-import-button", importFromBackup);
+  bind("tara-restore-button", restoreFromBackup);
+  bind("tara-choose-folder-button", async () => {
+    const f = await new FilePickerHelper(
+      getString("choose-exportDir"),
+      "folder",
+      undefined,
+      undefined,
+      win,
+    ).open();
+    if (f) setPref("exportDir", f);
+  });
 }

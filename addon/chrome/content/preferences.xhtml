@@ -3,8 +3,33 @@
 </linkset>
 <vbox
   id="zotero-prefpane-__addonRef__"
-  onload="Zotero.__addonInstance__.hooks.onPrefsEvent('load', {window})"
+  onload="Zotero.__addonInstance__.hooks.onPrefsEvent('load', { window })"
 >
+  <groupbox>
+    <label><html:h2 data-l10n-id="backup-actions"></html:h2></label>
+    <hbox>
+      <button
+        id="tara-create-button"
+        data-l10n-id="action-create"
+        native="true"
+      />
+      <button
+        id="tara-export-button"
+        data-l10n-id="action-export"
+        native="true"
+      />
+      <button
+        id="tara-import-button"
+        data-l10n-id="action-import"
+        native="true"
+      />
+      <button
+        id="tara-restore-button"
+        data-l10n-id="action-restore"
+        native="true"
+      />
+    </hbox>
+  </groupbox>
   <groupbox>
     <label><html:h2 data-l10n-id="caption-label"></html:h2></label>
     <checkbox
