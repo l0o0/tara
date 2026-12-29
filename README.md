@@ -24,17 +24,14 @@ excludes：
 # Usage
 
 Download [xpi](https://github.com/l0o0/tara/releases) from release page.
-After installation，function buttons are listed in Zotero toolbar
+After installation, open **Tools → Tara** in Zotero, or **Settings → Tara**.
 
-![](./doc/1.png)
+1. **Create backup** saves a backup as an attachment under the Tara_Backup item.
+2. **Export backup** writes a ZIP archive and the Tara installer to the configured export folder (Tara in the Zotero data directory by default).
+3. **Import backup** opens an exported ZIP archive from disk on another installation.
+4. **Restore backup** selects a previously created backup attachment from the library.
 
-1. Create button will create backup attachment under Tara_Backup item in Zotero.
-2. Export button will export backup attachment to Backup folder in Zotero data directory. You can install tara in another Zotero, and then click restore to select the exported attachment.
-3. Restore button can restore selected attachment you created before.
-
-Preferences setting.
-
-![](./doc/2.png)
+Select the categories to include under Settings → Tara.
 
 # ❤Thanks
 
